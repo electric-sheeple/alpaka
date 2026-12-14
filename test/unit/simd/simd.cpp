@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <iostream>
+#include <limits>
 #include <string>
 #include <tuple>
 
@@ -210,4 +211,22 @@ TEST_CASE("A wide SIMD pack can use the fallback storage", "[simd vector]")
     auto const sum = Pack::fill(2u) + Pack::fill(3u);
     for(uint32_t lane = 0; lane < Pack::width(); ++lane)
         CHECK(sum[lane] == 5u);
+}
+
+TEST_CASE("SIMD minimum uses the signedness of the lanes", "[simd vector]")
+{
+    auto check = []<typename T, uint32_t T_width>()
+    {
+        using Pack = alpaka::Simd<T, T_width>;
+        auto const a = Pack::fill(T{1});
+        auto b = Pack::fill(std::numeric_limits<T>::max());
+        b[0] = std::numeric_limits<T>::lowest();
+        auto const result = a.min(b);
+        CHECK(result[0] == std::numeric_limits<T>::lowest());
+        for(uint32_t lane = 1u; lane < T_width; ++lane)
+            CHECK(result[lane] == T{1});
+    };
+    check.operator()<int8_t, 64u>();
+    check.operator()<uint8_t, 16u>();
+    check.operator()<int32_t, 3u>();
 }

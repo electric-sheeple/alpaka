@@ -432,10 +432,15 @@ namespace alpaka
         template<typename T_OtherStorage>
         constexpr auto min(Simd<T_Type, T_width, T_OtherStorage> const& rhs) const
         {
-            Simd result;
-            for(uint32_t d = 0u; d < T_width; d++)
-                result[d] = std::min((*this)[d], rhs[d]);
-            return result;
+            if constexpr(requires { asStorage().min(rhs.asStorage()); })
+                return Simd{asStorage().min(rhs.asStorage())};
+            else
+            {
+                Simd result;
+                for(uint32_t d = 0u; d < T_width; d++)
+                    result[d] = std::min((*this)[d], rhs[d]);
+                return result;
+            }
         }
 
         /** create string out of the SIMD pack

@@ -93,6 +93,12 @@ namespace alpaka
                 return alpakaStdSimd::where(mask.asNativeType(), asNativeType());
             }
 
+            // The native floating-point operation can select a different operand for NaNs and signed zeros.
+            constexpr StdSimd min(StdSimd const& rhs) const requires std::integral<T_Type>
+            {
+                return StdSimd{alpakaStdSimd::min(asNativeType(), rhs.asNativeType())};
+            }
+
             static constexpr auto fill(T_Type value)
             {
                 return StdSimd{BaseType(value)};
