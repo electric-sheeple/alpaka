@@ -62,3 +62,22 @@ TEST_CASE("simd where", "[simd vector]")
     Simd<double, 8> d0Reference{9, 8, 7, 6, 5, 16, 9, 4};
     CHECK((d == d0Reference).reduce(std::logical_and{}));
 }
+
+TEST_CASE("SIMD byte comparisons select individual lanes", "[simd vector]")
+{
+    using Pack = alpaka::Simd<int8_t, 64u>;
+    auto const a = Pack::fill(-1);
+    auto b = a;
+    b[0] = -2;
+    b[63] = 0;
+    constexpr uint64_t high = uint64_t{1} << 63u;
+    CHECK((a != b).toBits() == (high | 1u));
+    CHECK((a == b).toBits() == ~(high | 1u));
+    CHECK((a > b).toBits() == 1u);
+    CHECK((a < b).toBits() == high);
+    CHECK((b >= int8_t{-1}).toBits() == ~uint64_t{1});
+    CHECK((int8_t{-1} >= b).toBits() == ~high);
+
+    alpaka::where(a == b, b) -= int8_t{1};
+    CHECK((b <= int8_t{-2}).toBits() == ~high);
+}

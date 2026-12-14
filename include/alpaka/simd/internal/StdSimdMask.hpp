@@ -21,6 +21,8 @@
 #include "alpaka/simd/simdConfig.hpp"
 #include "alpaka/simd/trait.hpp"
 
+#include <array>
+#include <functional>
 #include <type_traits>
 
 #if ALPAKA_HAS_STD_SIMD
@@ -145,6 +147,55 @@ namespace alpaka
 
 #    undef ALPAKA_VECTOR_ASSIGN_OP
         };
+
+        // LIBSTDCXX-QUIRK(byte-mask): Clang gives byte comparisons the element type char.
+        // The AVX-512 mask conversion in libstdc++ 15 requires signed char. Use contiguous lanes instead.
+#    if ALPAKA_COMP_CLANG && defined(__AVX512BW__) && defined(_GLIBCXX_RELEASE) && _GLIBCXX_RELEASE == 15
+        template<typename T_Type, uint32_t T_width>
+        requires(sizeof(T_Type) == 1u)
+        constexpr auto compareBytes(
+            StdSimd<T_Type, T_width> const& left,
+            StdSimd<T_Type, T_width> const& right,
+            auto compare)
+        {
+            std::array<T_Type, T_width> a, b;
+            left.copyTo(a.data(), AutoAligned{});
+            right.copyTo(b.data(), AutoAligned{});
+            std::array<bool, T_width> bits;
+            for(uint32_t i = 0u; i < T_width; ++i)
+                bits[i] = compare(a[i], b[i]);
+
+            using Mask = StdSimdMask<T_Type, T_width>;
+            return Mask{typename Mask::BaseType(bits.data(), alpakaStdSimd::element_aligned)};
+        }
+
+#        define ALPAKA_BYTE_COMPARE(op, compare)                                                                      \
+            template<typename T_Type, uint32_t T_width>                                                               \
+            requires(sizeof(T_Type) == 1u)                                                                            \
+            constexpr auto operator op(StdSimd<T_Type, T_width> const& lhs, StdSimd<T_Type, T_width> const& rhs)      \
+            {                                                                                                         \
+                return compareBytes(lhs, rhs, compare<>{});                                                           \
+            }                                                                                                         \
+            template<typename T_Type, uint32_t T_width>                                                               \
+            requires(sizeof(T_Type) == 1u)                                                                            \
+            constexpr auto operator op(StdSimd<T_Type, T_width> const& lhs, T_Type rhs)                               \
+            {                                                                                                         \
+                return lhs op StdSimd<T_Type, T_width>::fill(rhs);                                                    \
+            }                                                                                                         \
+            template<typename T_Type, uint32_t T_width>                                                               \
+            requires(sizeof(T_Type) == 1u)                                                                            \
+            constexpr auto operator op(T_Type lhs, StdSimd<T_Type, T_width> const& rhs)                               \
+            {                                                                                                         \
+                return StdSimd<T_Type, T_width>::fill(lhs) op rhs;                                                    \
+            }
+        ALPAKA_BYTE_COMPARE(==, std::equal_to)
+        ALPAKA_BYTE_COMPARE(!=, std::not_equal_to)
+        ALPAKA_BYTE_COMPARE(<, std::less)
+        ALPAKA_BYTE_COMPARE(<=, std::less_equal)
+        ALPAKA_BYTE_COMPARE(>, std::greater)
+        ALPAKA_BYTE_COMPARE(>=, std::greater_equal)
+#        undef ALPAKA_BYTE_COMPARE
+#    endif
 
 #    define ALPAKA_VECTOR_BINARY_CMP_OP(returnSimdType, argSimdType, typenameOrConcept, op)                           \
         template<typenameOrConcept T_Type, uint32_t T_width>                                                          \
