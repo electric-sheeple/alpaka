@@ -438,6 +438,22 @@ namespace alpaka::onHost
             };
         };
 
+        /** Move the pages of a range of unified memory towards where it is read next.
+         *
+         * A prefetch is a hint: the primary template does nothing, and an API whose unified memory moves pages
+         * specializes it. toHost moves the pages to the host, else to the device of the queue.
+         */
+        struct Prefetch
+        {
+            template<typename T_Queue, typename T_View>
+            struct Op
+            {
+                void operator()(T_Queue&, auto&&, bool) const
+                {
+                }
+            };
+        };
+
         struct Fill
         {
             template<typename T_Queue, typename T_Dest, typename T_Value, typename T_Extents>
@@ -455,6 +471,24 @@ namespace alpaka::onHost
                 DeviceProperties operator()(auto const& platform, uint32_t idx) const;
 
                 DeviceProperties operator()(auto const& device) const;
+            };
+        };
+
+        /** The number of threads of an executor that run at the same time on a device.
+         *
+         * The default reads the properties of the device: one block of the largest size on each multiprocessor. An
+         * executor whose blocks run on a pool of threads specializes the operation with the size of the pool.
+         */
+        struct GetConcurrency
+        {
+            template<typename T_Device, typename T_Executor>
+            struct Op
+            {
+                uint32_t operator()(auto const& device, T_Executor) const
+                {
+                    DeviceProperties const properties = GetDeviceProperties::Op<T_Device>{}(device);
+                    return properties.multiProcessorCount * properties.maxThreadsPerBlock;
+                }
             };
         };
 

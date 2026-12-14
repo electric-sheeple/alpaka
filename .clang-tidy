@@ -36,7 +36,7 @@ CheckOptions:
   readability-identifier-naming.TypeAliasCase: CamelCase
   # ignore class member types to be compatible to the standard library
   # the last case allows CamelCase with _t suffix
-  readability-identifier-naming.TypeAliasIgnoredRegexp: '^(type|value_type|index_type|element_type|size_type|difference_type|rank_type|reference|pointer|const_reference|const_pointer|[A-Z][A-Za-z0-9]*_t)$'
+  readability-identifier-naming.TypeAliasIgnoredRegexp: '^(type|value_type|index_type|element_type|size_type|difference_type|rank_type|reference|pointer|const_reference|const_pointer|iterator_concept|[A-Z][A-Za-z0-9]*_t)$'
   readability-identifier-naming.TypedefCase: CamelCase
   readability-identifier-naming.ConceptCase: CamelCase
   readability-identifier-naming.FunctionCase: camelBack

@@ -10,6 +10,7 @@
 #include "alpaka/api/host/block/sync/NoOp.hpp"
 #include "alpaka/api/host/hwloc/utility.hpp"
 #include "alpaka/core/Dict.hpp"
+#include "alpaka/core/OmpSchedule.hpp"
 #include "alpaka/core/common.hpp"
 #include "alpaka/meta/NdLoop.hpp"
 #include "alpaka/onAcc/Acc.hpp"
@@ -58,8 +59,11 @@ namespace alpaka::onHost
 
                 /* Do not change the affinity if we are executed within a OpenMP parallel section, the user should keep
                  * the control over it.
+                 * A device of all CPU domains does not change it either, as the callback thread and the TBB executor
+                 * do not: the cpuset of all domains holds every core, and to bind each thread of the team to every
+                 * core removes the binding that the OpenMP runtime gave it (OMP_PROC_BIND, OMP_PLACES).
                  */
-                if(::omp_in_parallel() != 0)
+                if(::omp_in_parallel() != 0 || m_numaIdx == internal::hwloc::allDomains)
                     shouldSetThreadAffinity = false;
 
                 auto fn = [&kernelBundle,
@@ -105,12 +109,32 @@ namespace alpaka::onHost
                         additionalDict));
 
                     using ThreadIdxType = typename NumThreadsVecType::value_type;
-#    pragma omp for nowait
-                    for(ThreadIdxType i = 0; i < blockCount.product(); ++i)
+                    /* The kernel states how the team shares its blocks (alpaka/core/OmpSchedule.hpp). The two loops
+                     * are the same but for the schedule, which OpenMP takes only as a clause of the construct.
+                     *
+                     * NOLINT reason: the branches differ in the clause of the pragma, which the check does not read.
+                     */
+                    // NOLINTNEXTLINE(bugprone-branch-clone)
+                    if constexpr(
+                        ompScheduleOf<typename ALPAKA_TYPEOF(kernelBundle)::KernelFn> == OmpSchedule::dynamicBlocks)
                     {
-                        blockIdx = mapToND(blockCount, i);
-                        kernelBundle(acc);
-                        blockSharedMem.reset();
+#    pragma omp for schedule(dynamic) nowait
+                        for(ThreadIdxType i = 0; i < blockCount.product(); ++i)
+                        {
+                            blockIdx = mapToND(blockCount, i);
+                            kernelBundle(acc);
+                            blockSharedMem.reset();
+                        }
+                    }
+                    else
+                    {
+#    pragma omp for nowait
+                        for(ThreadIdxType i = 0; i < blockCount.product(); ++i)
+                        {
+                            blockIdx = mapToND(blockCount, i);
+                            kernelBundle(acc);
+                            blockSharedMem.reset();
+                        }
                     }
                 };
 
@@ -125,8 +149,22 @@ namespace alpaka::onHost
                 }
                 else
                 {
-#    pragma omp parallel
-                    fn();
+                    /* The team has no more threads than the launch has blocks: a thread without a block would only
+                     * wake and then wait at the end of the region. A launch of one block runs on the calling thread
+                     * with no region at all; its worksharing loop is then an orphaned construct, which a team of one
+                     * thread runs. */
+                    auto const numBlocks = m_threadSpec.getNumBlocks().product();
+                    auto const maxThreads = static_cast<ALPAKA_TYPEOF(numBlocks)>(::omp_get_max_threads());
+                    int const teamSize = static_cast<int>(numBlocks < maxThreads ? numBlocks : maxThreads);
+                    if(teamSize <= 1)
+                    {
+                        fn();
+                    }
+                    else
+                    {
+#    pragma omp parallel num_threads(teamSize)
+                        fn();
+                    }
                 }
             }
 
