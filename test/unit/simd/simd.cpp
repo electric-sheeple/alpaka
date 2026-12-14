@@ -7,6 +7,7 @@
 #include <alpakaTest/mathHelper.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cstdint>
 #include <iostream>
 #include <limits>
@@ -229,4 +230,21 @@ TEST_CASE("SIMD minimum uses the signedness of the lanes", "[simd vector]")
     check.operator()<int8_t, 64u>();
     check.operator()<uint8_t, 16u>();
     check.operator()<int32_t, 3u>();
+}
+
+TEST_CASE("A SIMD generator supplies each lane once", "[simd vector]")
+{
+    using Pack = alpaka::Simd<uint8_t, 64u>;
+    std::array<unsigned, Pack::width()> calls{};
+    Pack const values(
+        [&](uint32_t lane)
+        {
+            ++calls[lane];
+            return static_cast<uint8_t>(lane);
+        });
+    for(uint32_t lane = 0u; lane < Pack::width(); ++lane)
+    {
+        CHECK(calls[lane] == 1u);
+        CHECK(values[lane] == lane);
+    }
 }

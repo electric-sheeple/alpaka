@@ -22,6 +22,7 @@
 #include "alpaka/simd/trait.hpp"
 #include "alpaka/vecConcepts.hpp"
 
+#include <array>
 #include <type_traits>
 
 #if ALPAKA_HAS_STD_SIMD
@@ -54,11 +55,11 @@ namespace alpaka
                 return *this;
             }
 
-            // constructor is required because exposing the array constructors does not work
+            // Load the lanes once. A second generator can rebuild the entire array for each lane.
             template<typename... T_Args>
             requires(sizeof...(T_Args) == T_width && (std::same_as<T_Args, T_Type> && ...))
-            ALPAKA_FN_HOST_ACC StdSimd(T_Args&&... args)
-                : BaseType([=](int i) constexpr { return std::array<T_Type, T_width>{args...}[i]; })
+            ALPAKA_FN_INLINE ALPAKA_FN_HOST_ACC StdSimd(T_Args&&... args)
+                : BaseType(std::array<T_Type, T_width>{args...}.data(), alpakaStdSimd::element_aligned)
             {
             }
 

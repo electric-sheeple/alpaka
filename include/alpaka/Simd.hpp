@@ -125,7 +125,7 @@ namespace alpaka
          */
         template<typename F>
         requires std::invocable<F, std::integral_constant<uint32_t, 0u>>
-        ALPAKA_FN_HOST_ACC explicit Simd(F&& generator)
+        ALPAKA_FN_INLINE ALPAKA_FN_HOST_ACC explicit Simd(F&& generator)
             : Simd(std::forward<F>(generator), std::make_integer_sequence<uint32_t, T_width>{})
         {
             /* Do not change the enable if to `requires(std::is_invocable_v<F, std::integral_constant<uint32_t, 0u>>)`
@@ -480,7 +480,7 @@ namespace alpaka
 
     private:
         template<typename F, uint32_t... Is>
-        constexpr explicit Simd(F&& generator, std::integer_sequence<uint32_t, Is...>)
+        ALPAKA_FN_INLINE constexpr explicit Simd(F&& generator, std::integer_sequence<uint32_t, Is...>)
             : Storage{generator(std::integral_constant<uint32_t, Is>{})...}
         {
         }
