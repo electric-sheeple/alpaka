@@ -182,9 +182,7 @@ namespace alpaka
     namespace trait
     {
         template<typename T_Type, uint32_t T_width>
-        requires(
-            std::has_single_bit(T_width) && std::has_single_bit(sizeof(T_Type))
-            && alpakaStdSimd::fixed_size_simd_mask<T_Type, T_width>::size() > 0u)
+        requires HasSimdStorage<T_Type, T_width>
         struct GetSimdMaskStorageType<alpaka::api::Host, T_Type, T_width>
         {
             using type = internal::StdSimdMask<T_Type, T_width>;

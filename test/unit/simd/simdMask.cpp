@@ -62,6 +62,7 @@ TEST_CASE("SIMD mask bits follow lane order", "[simd mask vector]")
     checkMaskBits<uint32_t, 3u>();
     checkMaskBits<uint8_t, 16u>();
     checkMaskBits<uint8_t, 32u>();
+    checkMaskBits<uint8_t, 64u>();
 
     auto const values = alpaka::Simd<int, 4u>{-1, 0, -2, 1};
     CHECK((values < 0).toBits() == 0b0101u);

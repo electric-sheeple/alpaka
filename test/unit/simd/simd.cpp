@@ -203,3 +203,11 @@ TEST_CASE("simd reduce", "[simd vector]")
     auto s5 = Simd{1, 2, 3, 4, 5, -10};
     CHECK(-10 == s5.reduce(MinValue{}));
 }
+
+TEST_CASE("A wide SIMD pack can use the fallback storage", "[simd vector]")
+{
+    using Pack = alpaka::Simd<uint8_t, 64u>;
+    auto const sum = Pack::fill(2u) + Pack::fill(3u);
+    for(uint32_t lane = 0; lane < Pack::width(); ++lane)
+        CHECK(sum[lane] == 5u);
+}

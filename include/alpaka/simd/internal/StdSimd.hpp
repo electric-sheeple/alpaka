@@ -203,10 +203,18 @@ namespace alpaka
 
     namespace trait
     {
+        // A fixed-size type can report a size even when the implementation cannot rebind it.
         template<typename T_Type, uint32_t T_width>
-        requires(
-            std::has_single_bit(T_width) && std::has_single_bit(sizeof(T_Type))
-            && alpakaStdSimd::fixed_size_simd<T_Type, T_width>::size() > 0)
+        concept HasSimdStorage
+            = std::is_arithmetic_v<T_Type> && !std::same_as<T_Type, bool> && std::has_single_bit(T_width)
+              && std::has_single_bit(sizeof(T_Type)) && requires {
+                     typename alpakaStdSimd::rebind_simd_t<T_Type, alpakaStdSimd::fixed_size_simd<T_Type, T_width>>;
+                     typename alpakaStdSimd::
+                         rebind_simd_t<T_Type, alpakaStdSimd::fixed_size_simd_mask<T_Type, T_width>>;
+                 };
+
+        template<typename T_Type, uint32_t T_width>
+        requires HasSimdStorage<T_Type, T_width>
         struct GetSimdStorageType<alpaka::api::Host, T_Type, T_width>
         {
             using type = internal::StdSimd<T_Type, T_width>;
