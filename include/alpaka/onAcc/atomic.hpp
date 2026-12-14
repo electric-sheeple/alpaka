@@ -51,8 +51,9 @@ namespace alpaka::onAcc
         using Visible = detail::VisibleScope<T_Scope>;
         auto atomicImpl = trait::getAtomicImpl(detail::atomicExecutor(acc), Visible{});
         using Impl = ALPAKA_TYPEOF(atomicImpl);
+        // NVCC-QUIRK(dependent-construction): NVCC 13 with GCC 15 rejects the qualified type before {}.
         if constexpr(std::same_as<T_Scope, scope::BlockShared> && requires {
-                         internalCompute::SharedAtomic::Op<T_Op, Impl, T>{};
+                         std::type_identity_t<internalCompute::SharedAtomic::Op<T_Op, Impl, T>>{};
                      })
             return internalCompute::SharedAtomic::Op<T_Op, Impl, T>::atomicOp(atomicImpl, addr, value);
         else

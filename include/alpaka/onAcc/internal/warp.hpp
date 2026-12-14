@@ -139,7 +139,8 @@ namespace alpaka::onAcc::warp::internal
 
 #if ALPAKA_LANG_CUDA || ALPAKA_LANG_HIP
     template<alpaka::concepts::DeviceKind T_DeviceKind>
-    requires requires { unifiedCudaHip::internal::WarpSize::Get<T_DeviceKind>{}(); }
+    // NVCC-QUIRK(dependent-construction): NVCC 13 with GCC 15 rejects the qualified type before {}.
+    requires requires { std::type_identity_t<unifiedCudaHip::internal::WarpSize::Get<T_DeviceKind>>{}(); }
     struct WarpSizeOfKind<T_DeviceKind>
     {
         static constexpr uint32_t value = unifiedCudaHip::internal::WarpSize::Get<T_DeviceKind>{}();
