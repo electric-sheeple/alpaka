@@ -32,3 +32,37 @@ TEST_CASE("simd mask 1D", "[simd mask vector]")
     auto maskTrue = SimdMask<uint32_t, 1u>::fill(true);
     CHECK((maskTrue == SimdMask<uint32_t, 1u>(true)).reduce(std::logical_and{}));
 }
+
+namespace
+{
+    template<typename T>
+    concept HasMaskBits = requires(T const& mask) { mask.toBits(); };
+
+    static_assert(!HasMaskBits<alpaka::SimdMask<uint8_t, 65u>>);
+
+    template<typename T, uint32_t T_width>
+    void checkMaskBits()
+    {
+        using Mask = alpaka::SimdMask<T, T_width>;
+        CHECK(Mask::fill(false).toBits() == 0u);
+        CHECK(Mask::fill(true).toBits() == (~uint64_t{0} >> (64u - T_width)));
+
+        for(uint32_t lane = 0; lane < T_width; ++lane)
+        {
+            auto mask = Mask::fill(false);
+            mask[lane] = true;
+            CHECK(mask.toBits() == (uint64_t{1} << lane));
+        }
+    }
+} // namespace
+
+TEST_CASE("SIMD mask bits follow lane order", "[simd mask vector]")
+{
+    checkMaskBits<uint32_t, 1u>();
+    checkMaskBits<uint32_t, 3u>();
+    checkMaskBits<uint8_t, 16u>();
+    checkMaskBits<uint8_t, 32u>();
+
+    auto const values = alpaka::Simd<int, 4u>{-1, 0, -2, 1};
+    CHECK((values < 0).toBits() == 0b0101u);
+}

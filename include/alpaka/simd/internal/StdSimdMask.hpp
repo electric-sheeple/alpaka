@@ -96,6 +96,13 @@ namespace alpaka
 
             /** @} */
 
+            // Use the packed representation when the SIMD implementation provides it.
+            constexpr uint64_t toBits() const
+                requires requires(BaseType const& mask) { mask.__to_bitset().to_ullong(); }
+            {
+                return asNativeType().__to_bitset().to_ullong();
+            }
+
             static constexpr auto fill(bool value)
             {
                 return StdSimdMask{BaseType(value)};

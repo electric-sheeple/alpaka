@@ -188,6 +188,22 @@ namespace alpaka
             return SimdMask{Storage::fill(value)};
         }
 
+        /** Pack the mask into an integer. Bit i is one if lane i is true.
+         * All bits above the last lane are zero.
+         */
+        [[nodiscard]] constexpr uint64_t toBits() const requires(T_width <= 64u)
+        {
+            if constexpr(requires(Storage const& mask) { mask.toBits(); })
+                return asStorage().toBits();
+            else
+            {
+                uint64_t bits = 0u;
+                for(uint32_t i = 0u; i < T_width; ++i)
+                    bits |= static_cast<uint64_t>((*this)[i]) << i;
+                return bits;
+            }
+        }
+
         constexpr SimdMask toRT() const
         {
             return *this;
